@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Navike">
+<meta name="theme-color" content="#f6f6f7">
+<title>Navike</title>
+<meta name="claude:search" content="A clean, minimal habit tracker for the phone where a person adds daily habits, ticks them off for today or any of the last seven days, and watches streaks grow. A statistics view shows a thirteen-week heatmap, the last 30 days' completion rate and the best streak for each habit. Soft grey ground, white rounded cards, a frosted bottom tab bar, in Bosnian. Similar to Streaks or iOS-style daily checklists.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f7,#0a0a0b);--card:light-dark(#ffffff,#18181b);--ink:light-dark(#111113,#f4f4f5);--mut:light-dark(#8a8a93,#8b8b94);--off:light-dark(#f0f0f2,#232327);--line:light-dark(rgba(0,0,0,.06),rgba(255,255,255,.07));--acc:light-dark(#111113,#f4f4f5);--glass:light-dark(rgba(255,255,255,.75),rgba(24,24,27,.75))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+h1,h2,.num{font-weight:700;letter-spacing:-.03em;line-height:1.05;margin:0;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.wrap{max-width:600px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:calc(28px + env(safe-area-inset-top)) 0 8px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end}
+#date{margin:0 0 4px;font-size:14px;font-weight:500;color:var(--mut)}
+header h1{font-size:34px}
+.ring{width:56px;height:56px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{transition:stroke-dasharray .4s ease}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;letter-spacing:0}
+#sync{font-size:13px;color:var(--mut);margin:6px 0 0}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <p id="date"></p>
+      <h1 id="headline">Danas</h1>
+      <p id="sync">Učitavam…</p>
+    </div>
+    <div class="ring" aria-hidden="true">
+      <svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--off)" stroke-width="3.5"/><circle id="arc" cx="18" cy="18" r="15" fill="none" stroke="var(--acc)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 100" pathLength="100"/></svg>
+      <span class="num" id="pct">0%</span>
+    </div>
+  </div>
+</header>
+
+<style>
+main{padding-top:20px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center;font-size:12px;font-weight:500;color:var(--mut);margin:0 0 8px;padding:0 16px}
+.habit{background:var(--card);border-radius:22px;padding:16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px var(--line)}
+.top{display:flex;align-items:center;gap:12px}
+.check{flex:none;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--c) 14%,transparent);display:grid;place-items:center;transition:background .2s,transform .15s}
+.check:active{transform:scale(.9)}
+.check svg{width:20px;height:20px;stroke:var(--c);stroke-width:3;fill:none;opacity:.35;transition:opacity .2s}
+.check.on{background:var(--c)}.check.on svg{stroke:#fff;opacity:1}
+.name{flex:1;font-weight:600;font-size:16px;text-align:left;padding:10px 0;overflow-wrap:anywhere;letter-spacing:-.01em}
+.streak{flex:none;font-size:12px;color:var(--mut);text-align:right;line-height:1.2}
+.streak b{display:block;font-size:20px;color:var(--ink);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:14px}
+.d{height:40px;border-radius:12px;background:var(--off);font-size:13px;font-weight:500;color:var(--mut);display:grid;place-items:center;transition:background .2s,color .2s;font-variant-numeric:tabular-nums}
+.d.on{background:var(--c);color:#fff}
+.d.today:not(.on){box-shadow:inset 0 0 0 1.5px var(--c);color:var(--ink)}
+.empty{text-align:center;padding:40px 8px 24px;color:var(--mut)}
+.empty h2{color:var(--ink);font-size:22px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+.chip{min-height:44px;padding:0 18px;border-radius:22px;background:var(--card);box-shadow:0 0 0 1px var(--line);font-weight:500;font-size:15px;color:var(--ink)}
+.add{width:100%;min-height:54px;border-radius:18px;background:var(--ink);color:var(--bg);font-weight:600;font-size:16px;margin-top:6px;transition:transform .15s}
+.add:active{transform:scale(.98)}
+.d.fut{opacity:.35;pointer-events:none}
+.wchart{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;height:130px;margin:0 0 18px;align-items:end}
+.wb{height:100%;display:flex;flex-direction:column;align-items:center;position:relative;z-index:1}
+.wa{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.wbar{width:100%;max-width:28px;min-height:3px;border-radius:6px;background:color-mix(in srgb,var(--c) 35%,var(--off));display:flex;justify-content:center}
+.wbar.ok{background:var(--c)}.wbar span{font-size:11px;font-weight:600;color:#fff;margin-top:3px}
+.wb small{font-size:10px;color:var(--mut);height:22px;line-height:22px;white-space:nowrap}
+.zone{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--c) 10%,transparent);border-radius:8px;border:1px dashed color-mix(in srgb,var(--c) 50%,transparent)}
+.zone em{position:absolute;right:6px;top:2px;font-size:11px;font-style:normal;font-weight:600;color:var(--c)}
+.wmsg{margin:6px 0 0 56px;font-size:13px;font-weight:600;color:var(--c)}
+.hint{font-size:13px;color:var(--mut);text-align:center;margin:16px 0 0}
+</style>
+<main class="wrap">
+  <section id="v-danas">
+    <div id="list"></div>
+    <button class="add" id="addBtn">Nova navika</button>
+    <p class="hint">Dodirni krug ili + za danas. Dan u sedmici bira ili ispravlja prošle dane. Dodirni naziv za uređivanje.</p>
+  </section>
+
+<style>
+.stat{background:var(--card);border-radius:22px;padding:18px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 0 0 1px var(--line)}
+.stat h2{font-size:17px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0}
+.figs .num{font-size:26px}.figs span{display:block;font-size:12px;color:var(--mut);margin-top:4px}
+.prog .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.prog h2{font-size:20px}.psub{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.seg{display:flex;background:var(--off);border-radius:12px;padding:3px}
+.seg button{min-height:38px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.pbig{display:flex;align-items:baseline;gap:10px;margin:14px 0 6px}
+.pbig .num{font-size:40px}.pbig span{font-size:14px;font-weight:600}
+.up{color:#10b981}.down{color:#ef4444}.flat{color:var(--mut)}
+#pChart{display:block;width:100%;height:190px;overflow:visible}
+#pChart text{font:11px Inter,system-ui,sans-serif;fill:var(--mut)}
+.wchart2{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;height:110px;align-items:end;position:relative;margin:0 0 6px}
+.wchart2 i{display:block;border-radius:4px 4px 2px 2px;background:color-mix(in srgb,var(--c) 35%,var(--off));min-height:3px}
+.wchart2 i.ok{background:var(--c)}
+.gl{position:absolute;left:0;right:0;border-top:1.5px dashed var(--c);opacity:.7}
+.gl em{position:absolute;right:0;top:-17px;font-size:11px;font-style:normal;font-weight:600;color:var(--c)}
+.wl{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-bottom:16px}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,minmax(0,1fr));grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.heat i{aspect-ratio:1;border-radius:4px;background:var(--off)}
+.heat i.on{background:var(--c)}.heat i.fut{background:transparent}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:8px}
+</style>
+  <section id="v-stat" hidden>
+    <div class="stat prog" id="prog">
+      <div class="ph"><div><h2>Napredak</h2><p class="psub" id="pSub"></p></div>
+        <div class="seg" role="tablist"><button id="r30" aria-pressed="true">30 dana</button><button id="r12" aria-pressed="false">12 sedmica</button></div></div>
+      <div class="pbig"><b class="num" id="pNow">0%</b><span id="pDelta"></span></div>
+      <svg id="pChart" role="img" aria-label="Grafikon napretka"></svg>
+    </div>
+    <div id="stats"></div>
+    <div class="stat" id="shelf" hidden><h2>Pročitane knjige</h2><p class="psub" id="shelfSub"></p><div id="shelfList"></div></div>
+  </section>
+</main>
+
+<style>
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(300px,calc(100% - 40px));background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-radius:28px;box-shadow:0 8px 30px rgba(0,0,0,.12),0 0 0 1px var(--line);display:grid;grid-template-columns:1fr 1fr;padding:5px;z-index:5}
+nav a{min-height:46px;border-radius:23px;display:grid;place-items:center;text-decoration:none;color:var(--mut);font-weight:600;font-size:15px;transition:background .2s,color .2s}
+nav a[aria-current]{background:var(--ink);color:var(--bg)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;align-items:end;z-index:10}
+.sheet[hidden]{display:none}
+.panel{background:var(--card);border-radius:28px 28px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom));max-width:600px;width:100%;margin:0 auto;animation:up .25s ease}
+.panel::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--off);margin:0 auto 18px}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.panel h2{font-size:22px;margin-bottom:18px}
+.panel label{font-size:13px;font-weight:500;color:var(--mut);display:block;margin-bottom:8px}
+.panel input{width:100%;font-size:17px;min-height:52px;border-radius:14px;border:0;background:var(--off);padding:0 16px;outline:none}
+.panel input:focus{box-shadow:0 0 0 2px var(--ink)}
+.cols{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0 24px}
+.cols button{width:40px;height:40px;border-radius:50%;background:var(--c);margin:2px}
+.cols button[aria-pressed=true]{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--c)}
+.row{display:flex;gap:10px}
+.btn{flex:1;min-height:52px;border-radius:16px;font-weight:600;background:var(--off)}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.del{flex:none;padding:0 18px;color:#ef4444}
+.toast{position:fixed;left:20px;right:20px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:420px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:18px;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:10px;z-index:9;font-size:15px;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.toast[hidden]{display:none}.toast span{flex:1}
+.toast button{min-height:44px;padding:0 14px;font-weight:700}
+</style>
+<style>
+.cnt .ctr{display:flex;align-items:center;gap:10px;margin-top:12px}
+.cnt .big{flex:1}
+.cnt .big b{font-size:30px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.cnt .big b small{font-size:17px;color:var(--mut);font-weight:600}
+.cnt .big span{display:block;font-size:13px;color:var(--mut)}
+.pm{width:44px;height:44px;border-radius:50%;background:var(--off);font-size:22px;font-weight:500;display:grid;place-items:center;transition:transform .15s}
+.pm.plus{width:56px;height:56px;background:var(--c);color:#fff;font-size:28px}
+.pm:active{transform:scale(.9)}
+.glasses{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px;margin-top:12px}
+.glasses button{height:40px;display:grid;place-items:center}
+.glasses svg{width:100%;max-width:26px;height:30px;fill:var(--off);transition:fill .2s}
+.glasses .on svg{fill:var(--c)}
+.cnt .d{background:linear-gradient(to top,color-mix(in srgb,var(--c) 45%,transparent) var(--f),var(--off) var(--f))}
+.cnt .d.on{background:var(--c)}
+.cnt .d.sel{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+.cnt .d.on.sel{box-shadow:inset 0 0 0 2px var(--ink);color:#fff}
+.heat i.part{background:color-mix(in srgb,var(--c) 40%,var(--off))}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.wliv{margin:12px 0 8px;font-size:15px;font-weight:600}
+.wq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.wq button{min-height:52px;border-radius:12px;background:var(--off);font-weight:600;font-size:15px;line-height:1.15}
+.wq button small{display:block;font-size:11px;font-weight:500;color:var(--mut)}
+.wq button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.wq button[aria-pressed=true] small{color:inherit;opacity:.7}
+.book{margin-top:14px;padding:14px;border-radius:16px;background:var(--off)}
+.book .bt{display:block;width:100%;text-align:left;font-weight:700;font-size:16px;letter-spacing:-.01em;overflow-wrap:anywhere}
+.book .bp{font-size:13px;color:var(--mut);margin:2px 0 10px}
+.bar{height:8px;border-radius:4px;background:color-mix(in srgb,var(--c) 18%,var(--card));overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);border-radius:4px;transition:width .3s}
+.book .plan{font-size:13px;margin:10px 0 0;font-weight:500}
+.bookadd{width:100%;min-height:52px;margin-top:14px;border-radius:16px;border:1.5px dashed color-mix(in srgb,var(--c) 60%,transparent);color:var(--c);font-weight:600}
+.done-btn{width:100%;min-height:48px;margin-top:12px;border-radius:14px;background:var(--c);color:#fff;font-weight:700}
+.steps{display:flex;gap:6px}
+.steps button{min-width:48px;height:44px;padding:0 10px;border-radius:12px;background:var(--off);font-weight:700;font-size:15px}
+.steps button.plus{background:var(--c);color:#fff}
+.shelf-i{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.shelf-i:first-child{border-top:0}
+.spine{width:34px;height:46px;border-radius:4px 7px 7px 4px;background:var(--c);box-shadow:inset 4px 0 0 rgba(0,0,0,.15)}
+.shelf-i b{display:block;font-size:15px;overflow-wrap:anywhere}.shelf-i span{font-size:12px;color:var(--mut)}
+.heat i.clean{background:#10b981}.heat i.bad{background:#ef4444}
+.av-st{flex:none;text-align:right;font-size:12px;color:var(--mut);line-height:1.2}
+.av-st b{display:block;font-size:20px;color:#10b981;font-weight:700;letter-spacing:-.02em}
+.av-day{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.av-day b{font-size:20px;letter-spacing:-.02em}.av-day .good{color:#10b981}.av-day .bad{color:#ef4444}
+.av-day span{font-size:13px;color:var(--mut)}
+.elist{margin:10px 0 0;padding:0;list-style:none}
+.elist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.elist time{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;flex:none;width:42px}
+.elist .w{flex:1;overflow-wrap:anywhere}.elist .r{font-size:12px;color:var(--mut);background:var(--off);border-radius:8px;padding:2px 8px;flex:none}
+.elist button{width:36px;height:36px;border-radius:50%;color:var(--mut);font-size:20px;flex:none}
+.ate{width:100%;min-height:50px;margin-top:12px;border-radius:14px;background:color-mix(in srgb,#ef4444 12%,transparent);color:#ef4444;font-weight:700}
+.av .d{background:var(--off)}.av .d.cl{background:#10b981;color:#fff}.av .d.b1{background:#fca5a5;color:#7f1d1d}.av .d.b2{background:#ef4444;color:#fff}
+.av .d.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+.qchips button{min-height:40px;padding:0 14px;border-radius:20px;background:var(--off);font-size:14px;font-weight:500}
+.qchips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.panel input[type=time]{max-width:140px}
+.toplist{font-size:13px;color:var(--mut);margin:0 0 14px}.toplist b{color:var(--ink);font-weight:600}
+.heat i.mid{background:#eab308}
+.rt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.rt button{min-height:56px;border-radius:14px;background:var(--off);font-weight:700;font-size:15px;color:var(--mut);transition:background .2s,color .2s}
+.rt button.g[aria-pressed=true]{background:#10b981;color:#fff}
+.rt button.m[aria-pressed=true]{background:#eab308;color:#fff}
+.rt button.b[aria-pressed=true]{background:#ef4444;color:#fff}
+.rlbl{font-size:13px;color:var(--mut);margin:12px 0 0}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tags button{min-height:36px;padding:0 12px;border-radius:18px;background:var(--off);font-size:13px;font-weight:500}
+.tags button[aria-pressed=true]{background:#ef4444;color:#fff}
+.tags button.y[aria-pressed=true]{background:#eab308}
+.guide-btn{display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:var(--c);min-height:44px}
+.rd .d.rg{background:#10b981;color:#fff}.rd .d.rm{background:#eab308;color:#fff}.rd .d.rb{background:#ef4444;color:#fff}
+.rd .d.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+.gl3{display:grid;gap:12px;max-height:62vh;overflow:auto;margin-bottom:16px}
+.gcol{border-radius:16px;padding:14px;background:color-mix(in srgb,var(--k) 10%,var(--card));border:1px solid color-mix(in srgb,var(--k) 30%,transparent)}
+.gcol h3{margin:0 0 4px;font-size:16px;color:var(--k)}.gcol p{margin:0 0 8px;font-size:13px;color:var(--mut)}
+.gcol ul{margin:0;padding-left:18px;font-size:15px;line-height:1.6}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:4px 0 6px;background:var(--off)}
+.split i{display:block;height:100%}
+.fhint{font-size:12px;color:var(--mut);margin:8px 0 0}
+</style>
+<nav>
+  <a href="#danas" id="t-danas" aria-current="page">Danas</a>
+  <a href="#statistika" id="t-stat">Statistika</a>
+</nav>
+
+<div class="sheet" id="sheet" hidden>
+  <form class="panel" id="form">
+    <h2 id="fTitle">Nova navika</h2>
+    <label for="fName">Naziv</label>
+    <input id="fName" maxlength="60" autocomplete="off" placeholder="npr. Popij 2 litre vode" required>
+    <div class="two">
+      <div><label for="fGoal">Dnevni cilj</label><input id="fGoal" type="number" inputmode="numeric" min="1" max="50" value="1"></div>
+      <div><label for="fUnit">Jedinica</label><input id="fUnit" maxlength="20" autocomplete="off" placeholder="npr. čaša"></div>
+    </div>
+    <div style="margin-top:14px"><label for="fWeek">Koliko dana sedmično (prazno = svaki dan)</label><input id="fWeek" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="npr. 3-4"></div>
+    <div id="water" hidden>
+      <p class="wliv" id="wLive"></p>
+      <div class="wq" id="wQuick"></div>
+      <p class="fhint">1 čaša = 2,5 dl. Najviše 3 L (12 čaša) dnevno.</p>
+    </div>
+    <p class="fhint" id="gHint">Cilj 1 znači obično "urađeno / nije urađeno". Za vodu stavi npr. 8 čaša.</p>
+    <div class="cols" id="cols"></div>
+    <div class="row">
+      <button type="button" class="btn del" id="fDel">Obriši</button>
+      <button type="button" class="btn" id="fCancel">Odustani</button>
+      <button type="submit" class="btn pri">Sačuvaj</button>
+    </div>
+  </form>
+</div>
+<div class="sheet" id="bSheet" hidden>
+  <form class="panel" id="bForm">
+    <h2 id="bTitle">Knjiga koju čitam</h2>
+    <label for="bName">Naziv knjige</label>
+    <input id="bName" maxlength="80" autocomplete="off" placeholder="npr. Derviš i smrt" required>
+    <div class="two">
+      <div><label for="bPages">Ukupno stranica</label><input id="bPages" type="number" inputmode="numeric" min="1" max="5000" required></div>
+      <div><label for="bAt">Na kojoj sam stranici</label><input id="bAt" type="number" inputmode="numeric" min="0" max="5000" placeholder="0"></div>
+    </div>
+    <p class="wliv" id="bPlan"></p>
+    <div class="row" style="margin-top:18px">
+      <button type="button" class="btn del" id="bDel">Ukloni</button>
+      <button type="button" class="btn" id="bCancel">Odustani</button>
+      <button type="submit" class="btn pri">Sačuvaj</button>
+    </div>
+  </form>
+</div>
+<div class="sheet" id="sSheet" hidden>
+  <form class="panel" id="sForm">
+    <h2>Šta si pojeo?</h2>
+    <input id="sWhat" maxlength="60" autocomplete="off" placeholder="npr. čokolada" required>
+    <div class="qchips" id="sQuick"></div>
+    <label style="margin-top:14px">Zašto? (nije obavezno)</label>
+    <div class="qchips" id="sWhy"></div>
+    <label for="sTime" style="margin-top:14px">Vrijeme</label>
+    <input id="sTime" type="time">
+    <p class="fhint" id="sDay"></p>
+    <div class="row" style="margin-top:18px">
+      <button type="button" class="btn" id="sCancel">Odustani</button>
+      <button type="submit" class="btn pri">Upiši</button>
+    </div>
+  </form>
+</div>
+<div class="sheet" id="gSheet" hidden>
+  <div class="panel">
+    <h2>Vodič: šta jesti</h2>
+    <div class="gl3" id="gBody"></div>
+    <button type="button" class="btn pri" id="gClose" style="width:100%">Zatvori</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden><span id="tMsg"></span><button id="tUndo">Poništi</button></div>
+
+<script>
+{
+const COLS=['#3b82f6','#f97316','#10b981','#ec4899','#8b5cf6','#eab308','#06b6d4','#71717a'];
+const OLDC=['#2546f0','#ff5a36','#12a37f','#e0245e','#8a3ffc','#f29d0a','#0a9bd8','#5b6478'];
+const col=c=>{const i=OLDC.indexOf(c);return i<0?c:COLS[i]};
+const PRESETS=[{name:'Voda',goal:8,unit:'čaša',ml:250},{name:'Šetnja 30 minuta'},{name:'Čitanje knjige',goal:10,unit:'stranica',reading:true},{name:'Bez slatkog',avoid:true},{name:'Spavanje prije 23h'},{name:'Zdrava ishrana',rate:true},{name:'Trening',wmin:3,wmax:4}];
+const DAYS=['Ned','Pon','Uto','Sri','Čet','Pet','Sub'];
+const DAYS_FULL=['Nedjelja','Ponedjeljak','Utorak','Srijeda','Četvrtak','Petak','Subota'];
+const MON=['januar','februar','mart','april','maj','juni','juli','august','septembar','oktobar','novembar','decembar'];
+const LS='navike.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const ago=n=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-n);return d};
+
+let habits={};      // id -> {name,color,order,created,done:{date:true}}
+let db=null,base=null,editing=null,undo=null,tTimer=null;
+
+function loadLocal(){try{const s=localStorage.getItem(LS);if(s)habits=JSON.parse(s)||{}}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(habits))}catch(e){}}
+function sorted(){return Object.entries(habits).sort((a,b)=>(a[1].order||0)-(b[1].order||0))}
+
+const goal=h=>Math.max(1,+h.goal||1);
+const lg=(h,k)=>(h.log&&h.log[k])||[];
+const rv=(h,k)=>(h.r&&h.r[k])||'';
+const val=(h,k)=>{if(h.rate)return rv(h,k)==='g'?1:0;if(h.avoid)return lg(h,k).length;const v=h.done[k];return typeof v==='number'?v:v?goal(h):0};
+const ok=(h,k)=>h.rate?rv(h,k)==='g':h.avoid?lg(h,k).length===0&&(!h.created||k>=h.created):val(h,k)>=goal(h);
+const dsc=(h,k)=>h.rate?({g:1,m:.5,b:0}[rv(h,k)]||0):h.avoid?[1,.5,.2][Math.min(2,lg(h,k).length)]-(lg(h,k).length>2?.2:0):Math.min(1,val(h,k)/goal(h));
+const unitTxt=(h,n)=>h.unit||(n===1?'put':'puta');
+const wk=h=>+h.wmin>0;
+const wRange=h=>h.wmax&&+h.wmax>+h.wmin?h.wmin+'–'+h.wmax:''+h.wmin;
+function wCount(h,w){const m=mon()+7*w;let n=0;for(let j=0;j<7;j++)if(ok(h,key(ago(m-j))))n++;return n}
+function wStreak(h){let n=0,w=wCount(h,0)>=+h.wmin?0:1;while(w<104&&wCount(h,w)>=+h.wmin){n++;w++}return n}
+function wAvg(h){let n=0;for(let w=1;w<=8;w++)n+=wCount(h,w);return Math.round(n/8*10)/10}
+function wBars(h){
+  const a=+h.wmin,b=+h.wmax||a,top=Math.max(7,b);
+  const cols=[7,6,5,4,3,2,1,0].map(w=>{const n=wCount(h,w),d=ago(mon()+7*w);return '<div class="wb"><div class="wa"><div class="wbar'+(n>=a?' ok':'')+'" style="height:'+(n/top*100)+'%"><span>'+(n||'')+'</span></div></div><small>'+(w===0?'ova':d.getDate()+'.'+(d.getMonth()+1)+'.')+'</small></div>'}).join('');
+  const lo=(a-.3)/top,hi=(b+.3)/top;
+  return '<div class="wchart"><div class="zone" style="bottom:calc(22px + (100% - 22px) * '+lo+');height:calc((100% - 22px) * '+(hi-lo)+')"><em>odlično</em></div>'+cols+'</div>';
+}
+function cBars(h){
+  const g=goal(h),top=Math.max(g*1.25,...Array.from({length:14},(_,i)=>val(h,key(ago(i)))));
+  const bars=Array.from({length:14},(_,j)=>{const i=13-j,n=val(h,key(ago(i)));return '<i class="'+(n>=g?'ok':'')+'" style="height:'+(n/top*100)+'%" title="'+key(ago(i))+': '+n+'"></i>'}).join('');
+  return '<div class="wchart2">'+bars+'<div class="gl" style="bottom:'+(g/top*100)+'%"><em>cilj '+g+'</em></div></div><div class="wl"><span>prije 2 sedmice</span><span>danas</span></div>';
+}
+/* ukupni napredak */
+let range=30;
+const exists=(h,k)=>!h.created||h.created<=k;
+function dayScore(k){const hs=Object.values(habits).filter(h=>!wk(h)&&exists(h,k));if(!hs.length)return null;return hs.reduce((a,h)=>a+dsc(h,k),0)/hs.length}
+function weekScore(w){
+  const m=mon()+7*w,days=[];for(let j=0;j<7;j++){const i=m-j;if(i>=0)days.push(key(ago(i)))}
+  const hs=Object.values(habits).filter(h=>exists(h,days[days.length-1]));if(!hs.length)return null;
+  return hs.reduce((a,h)=>{if(wk(h))return a+Math.min(1,wCount(h,w)/+h.wmin);const ds=days.filter(k=>exists(h,k));return a+(ds.length?ds.reduce((x,k)=>x+dsc(h,k),0)/ds.length:0)},0)/hs.length;
+}
+function progData(){
+  if(range===30)return Array.from({length:30},(_,j)=>{const i=29-j,d=ago(i);return {v:dayScore(key(d)),l:i===0?'danas':d.getDate()+'.'+(d.getMonth()+1)+'.'}});
+  return Array.from({length:12},(_,j)=>{const w=11-j,d=ago(mon()+7*w);return {v:weekScore(w),l:w===0?'ova':d.getDate()+'.'+(d.getMonth()+1)+'.'}});
+}
+function drawProg(){
+  const svg=$('pChart');if(!svg||$('v-stat').hidden)return;
+  const W=svg.clientWidth||320,H=190,L=34,R=8,T=10,B=24,data=progData();
+  const n=data.length,x=i=>L+(n<2?0:i*(W-L-R)/(n-1)),y=v=>T+(1-v)*(H-T-B);
+  let line=data.map(d=>d.v);
+  let bars='';
+  if(range===30){
+    const days=Array.from({length:36},(_,j)=>dayScore(key(ago(35-j))));
+    line=data.map((_,i)=>{const w=days.slice(i,i+7).filter(v=>v!=null);return w.length?w.reduce((a,b)=>a+b,0)/w.length:null});
+    const bw=Math.max(2,(W-L-R)/n*.55);
+    bars=data.map((d,i)=>d.v==null?'':'<rect x="'+(x(i)-bw/2)+'" y="'+y(d.v)+'" width="'+bw+'" height="'+Math.max(0,y(0)-y(d.v))+'" rx="2" fill="var(--ink)" opacity=".12"/>').join('');
+  }
+  const pts=line.map((v,i)=>v==null?null:[x(i),y(v)]);
+  let path='',area='',seg=[];
+  const flush=()=>{if(seg.length){path+='M'+seg.map(p=>p.join(',')).join('L');area+='M'+seg[0][0]+','+y(0)+'L'+seg.map(p=>p.join(',')).join('L')+'L'+seg[seg.length-1][0]+','+y(0)+'Z'}seg=[]};
+  pts.forEach(p=>{if(p)seg.push(p.map(v=>Math.round(v*10)/10));else flush()});flush();
+  const grid=[0,.5,1].map(v=>'<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--off)" stroke-width="1"/><text x="'+(L-6)+'" y="'+(y(v)+4)+'" text-anchor="end">'+v*100+'%</text>').join('');
+  const step=range===30?7:3;
+  const xl=data.map((d,i)=>(n-1-i)%step===0?'<text x="'+x(i)+'" y="'+(H-6)+'" text-anchor="'+(i===n-1?'end':'middle')+'">'+esc(d.l)+'</text>':'').join('');
+  const dots=pts.map((p,i)=>p&&(range===12||i===n-1)?'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(i===n-1?5:3.5)+'" fill="var(--ink)" stroke="var(--card)" stroke-width="2"/>':'').join('');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.innerHTML='<defs><linearGradient id="pg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--ink)" stop-opacity=".14"/><stop offset="1" stop-color="var(--ink)" stop-opacity="0"/></linearGradient></defs>'+grid+bars+'<path d="'+area+'" fill="url(#pg)"/><path d="'+path+'" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'+dots+xl;
+  const vals=data.map(d=>d.v).filter(v=>v!=null);
+  const avgOf=a=>a.length?a.reduce((p,c)=>p+c,0)/a.length:null;
+  let now,prev;
+  if(range===30){now=avgOf(data.slice(-7).map(d=>d.v).filter(v=>v!=null));prev=avgOf(data.slice(-14,-7).map(d=>d.v).filter(v=>v!=null));$('pSub').textContent='Stupci: svaki dan · linija: prosjek zadnjih 7 dana'}
+  else{now=data[n-1].v;prev=data[n-2].v;$('pSub').textContent='Svi ciljevi zajedno, po sedmici (trening 3–4 = 100%)'}
+  $('pNow').textContent=now==null?'–':Math.round(now*100)+'%';
+  const dl=$('pDelta');
+  if(now==null||prev==null){dl.textContent=range===30?'zadnjih 7 dana':'ova sedmica';dl.className='flat'}
+  else{const d=Math.round((now-prev)*100);dl.textContent=(d>0?'▲ +':d<0?'▼ ':'')+d+(range===30?' u odnosu na 7 dana prije':' u odnosu na prošlu sedmicu'+(mon()<6?' (ova još traje)':''));dl.className=d>0?'up':d<0?'down':'flat'}
+  if(!vals.length){dl.textContent='Još nema podataka';dl.className='flat'}
+}
+const pro=new ResizeObserver(()=>drawProg());pro.observe($('pChart'));
+$('r30').addEventListener('click',()=>{range=30;$('r30').setAttribute('aria-pressed','true');$('r12').setAttribute('aria-pressed','false');drawProg()});
+$('r12').addEventListener('click',()=>{range=12;$('r12').setAttribute('aria-pressed','true');$('r30').setAttribute('aria-pressed','false');drawProg()});
+function wMsg(h,n){const a=+h.wmin,b=+h.wmax||a;return n>b?'Odlično, više od plana!':n>=a?'Odlično!':n===a-1?'Još jedan do cilja':'Cilj: '+wRange(h)+' sedmično'}
+function streak(h){let n=0,i=ok(h,key(ago(0)))?0:1;while(ok(h,key(ago(i)))){n++;i++}return n}
+function avg(h){let n=0;for(let i=1;i<=30;i++)n+=val(h,key(ago(i)));return Math.round(n/30*10)/10}
+function best(h){if(h.rate){let b=0,c=0;for(let i=400;i>=0;i--){if(ok(h,key(ago(i)))){c++;b=Math.max(b,c)}else c=0}return b}
+if(h.avoid){let b=0,c=0;const st=h.created||key(ago(365));for(let i=Math.min(730,Math.max(0,dBetween(st,key(new Date()))));i>=0;i--){if(ok(h,key(ago(i)))){c++;b=Math.max(b,c)}else c=0}return b}const ds=Object.keys(h.done).filter(k=>ok(h,k)).sort();let b=0,c=0,prev=null;for(const k of ds){const d=new Date(k+'T12:00');c=prev&&(d-prev)/864e5<1.5?c+1:1;b=Math.max(b,c);prev=d}return b}
+function rate(h){let n=0;for(let i=0;i<30;i++)if(ok(h,key(ago(i))))n++;return Math.round(n/30*100)}
+
+const glass='<svg viewBox="0 0 20 24"><path d="M2 2h16l-1.7 18.3A2 2 0 0 1 14.3 22H5.7a2 2 0 0 1-2-1.7z"/></svg>';
+const sel={};
+const mon=()=>(new Date().getDay()+6)%7;
+const WK=()=>{const m=mon();return [0,1,2,3,4,5,6].map(j=>m-j)};
+const fut=i=>i<0?' fut" disabled tabindex="-1':'';
+const dayLbl=k=>{const d=new Date(k+'T12:00');return k===key(new Date())?'danas':DAYS_FULL[d.getDay()].toLowerCase()+', '+d.getDate()+'.'};
+const tick='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+function render(){
+  const now=new Date(),t=key(now),list=sorted();
+  $('date').textContent=DAYS_FULL[now.getDay()]+', '+now.getDate()+'. '+MON[now.getMonth()];
+  const daily=list.filter(([,h])=>!wk(h)||ok(h,t)),done=daily.filter(([,h])=>ok(h,t)).length,p=daily.length?Math.round(done/daily.length*100):0;
+  $('pct').textContent=p+'%';$('arc').setAttribute('stroke-dasharray',p+' 100');
+  $('headline').textContent=!list.length?'Danas':daily.length&&done===daily.length?'Sve urađeno':done+' od '+daily.length+' urađeno';
+  if(!list.length){
+    $('list').innerHTML='<div class="empty"><h2>Počni s jednom navikom</h2><p>Dodaj vlastitu ili odaberi neku od ovih:</p><div class="chips">'+PRESETS.map((p,i)=>'<button class="chip" data-preset="'+i+'">'+esc(p.name)+(p.goal&&p.unit==='čaša'?' (8 čaša)':'')+'</button>').join('')+'</div></div>';
+  }else{
+    const hdr='<div class="days">'+WK().map(i=>'<span>'+DAYS[ago(i).getDay()]+'</span>').join('')+'</div>';
+    $('list').innerHTML=hdr+list.map(([id,h])=>{
+      const s=streak(h),on=ok(h,t);
+      if(h.rate)return rateCard(id,h,s,t);
+      if(h.avoid)return avoidCard(id,h,s,t);
+      if(goal(h)>1)return cntCard(id,h,s,t);
+      return '<div class="habit" style="--c:'+esc(col(h.color))+'"><div class="top">'+
+      '<button class="check'+(on?' on':'')+'" data-tog="'+esc(id)+'" data-day="'+t+'" aria-pressed="'+!!on+'" aria-label="'+esc(h.name)+' danas">'+tick+'</button>'+
+      '<button class="name" data-edit="'+esc(id)+'">'+esc(h.name)+'</button>'+
+      (wk(h)?'<div class="streak"><b>'+wCount(h,0)+'<small style="font-size:14px;color:var(--mut)"> / '+wRange(h)+'</small></b>ove sedmice</div></div><p class="wmsg">'+esc(wMsg(h,wCount(h,0)))+'</p>':'<div class="streak"><b>'+s+'</b>'+(s===1?'dan':'dana')+'</div></div>')+
+      '<div class="week">'+WK().map(i=>{const k=key(ago(i)),o=ok(h,k);return '<button class="d'+(o?' on':'')+(i===0?' today':'')+fut(i)+'" data-tog="'+esc(id)+'" data-day="'+k+'" aria-pressed="'+!!o+'" aria-label="'+esc(h.name)+' '+k+'">'+ago(i).getDate()+'</button>'}).join('')+'</div></div>';
+    }).join('');
+  }
+  renderStats();
+}
+
+/* knjige */
+const fmtD=k=>{const d=new Date(k+'T12:00');return d.getDate()+'. '+MON[d.getMonth()]};
+const dBetween=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+function bookRead(h){const b=h.book;if(!b)return 0;let n=(+b.base||0)-(+b.off||0);for(const k in h.done)if(k>=b.start)n+=val(h,k);return Math.max(0,n)}
+function bookPlan(h,left){
+  if(left<=0)return '';
+  const g=goal(h),t=key(new Date()),todayLeft=Math.max(0,g-val(h,t));
+  let days=Math.ceil(Math.max(0,left-todayLeft)/g)+(todayLeft>0?1:0)-(todayLeft>0?1:0);
+  const extra=left-todayLeft>0?Math.ceil((left-todayLeft)/g):0,end=ago(-extra);
+  const total=Math.ceil(left/g);
+  return 'Plan: '+g+' str. dnevno · još '+total+' '+(total===1?'dan':'dana')+' · završiš oko '+end.getDate()+'. '+MON[end.getMonth()];
+}
+function bookBlock(id,h){
+  const e=esc(id);
+  if(!h.book)return '<button class="bookadd" data-book="'+e+'">+ Dodaj knjigu koju čitaš</button>';
+  const b=h.book,r=Math.min(bookRead(h),+b.p),pct=Math.round(r/b.p*100),left=b.p-r;
+  return '<div class="book"><button class="bt" data-book="'+e+'">'+esc(b.t)+'</button><p class="bp">stranica '+r+' od '+esc(b.p)+' · '+pct+'%</p><div class="bar"><i style="width:'+pct+'%"></i></div>'+
+    (left>0?'<p class="plan">'+esc(bookPlan(h,left))+'</p>':'<button class="done-btn" data-finish="'+e+'">Pročitao sam je ✓</button>')+'</div>';
+}
+/* odvikavanje od slatkog */
+const SWEETS=['čokolada','keks','kolač','sladoled','bombone','sok','vafl','krofna'];
+const WHY=['glad','stres','dosada','uz kafu','društvo','nagrada','poslije jela'];
+function avoidCard(id,h,s,t){
+  const e=esc(id);let d=sel[id];if(!d||d>t||d<key(ago(mon())))d=t;
+  const L=lg(h,d),n=L.length;
+  const wkN=WK().reduce((a,i)=>a+(i>=0?val(h,key(ago(i))):0),0);
+  return '<div class="habit av" style="--c:'+esc(col(h.color))+'"><div class="top">'+
+  '<button class="name" data-edit="'+e+'">'+esc(h.name)+'</button>'+
+  '<div class="av-st"><b>'+s+'</b>'+(s===1?'dan':'dana')+' bez slatkog</div></div>'+
+  '<div class="av-day"><div>'+(n?'<b class="bad">'+n+(n===1?' put':' puta')+'</b>':'<b class="good">Bez slatkog</b>')+'<br><span>'+dayLbl(d)+' · ove sedmice '+wkN+(wkN===1?' put':' puta')+'</span></div></div>'+
+  (n?'<ul class="elist">'+L.map((x,j)=>'<li><time>'+esc(x.t||'')+'</time><span class="w">'+esc(x.w)+'</span>'+(x.r?'<span class="r">'+esc(x.r)+'</span>':'')+'<button data-unate="'+e+'" data-day="'+d+'" data-j="'+j+'" aria-label="Obriši unos">×</button></li>').join('')+'</ul>':'')+
+  '<button class="ate" data-ate="'+e+'" data-day="'+d+'">+ Pojeo sam slatko</button>'+
+  '<div class="week">'+WK().map(i=>{const k=key(ago(i)),c=val(h,k),pre=h.created&&k<h.created;return '<button class="d'+(i<0||pre?'':c?(c>1?' b2':' b1'):' cl')+(k===d?' sel':'')+fut(i)+'" data-sel="'+e+'" data-day="'+k+'" aria-label="'+k+': '+c+'">'+ago(i).getDate()+'</button>'}).join('')+'</div></div>';
+}
+function avoidStats(h){
+  let clean=0,tot=0;for(let i=0;i<30;i++){const k=key(ago(i));if(h.created&&k<h.created)continue;tot++;if(!val(h,k))clean++}
+  const cnt={},why={};for(const k in (h.log||{}))if(k>=key(ago(29)))for(const x of h.log[k]){const w=x.w.toLowerCase();cnt[w]=(cnt[w]||0)+1;if(x.r)why[x.r]=(why[x.r]||0)+1}
+  const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>'<b>'+esc(k)+'</b> '+v+'×').join(', ');
+  const w0=wSum(h,0),w1=wSum(h,1);
+  const bars=[7,6,5,4,3,2,1,0].map(w=>{const n=wSum(h,w),d=ago(mon()+7*w);return {n,l:w===0?'ova':d.getDate()+'.'+(d.getMonth()+1)+'.'}});
+  const mx=Math.max(4,...bars.map(b=>b.n||0));
+  return '<div class="figs"><div><b class="num" style="color:#10b981">'+best(h)+'</b><span>najduži niz bez slatkog</span></div><div><b class="num">'+clean+'<small style="font-size:15px;color:var(--mut)">/'+tot+'</small></b><span>dana bez slatkog, zadnjih 30</span></div><div><b class="num">'+w0+'</b><span>puta ove sedmice'+(w1!=null?' (prošle '+w1+')':'')+'</span></div></div>'+
+  (Object.keys(cnt).length?'<p class="toplist">Najčešće: '+top(cnt)+(Object.keys(why).length?'<br>Zašto: '+top(why):'')+'</p>':'')+
+  '<div class="wchart" style="height:110px">'+bars.map(b=>'<div class="wb"><div class="wa">'+(b.n==null?'':'<div class="wbar" style="height:'+(b.n/mx*100)+'%;background:'+(b.n?'#ef4444':'#10b981')+'"><span>'+(b.n||'')+'</span></div>')+'</div><small>'+b.l+'</small></div>').join('')+'</div><p class="fhint" style="margin:-10px 0 14px">Koliko puta sedmično si jeo slatko – što niže, to bolje.</p>';
+}
+function wSum(h,w){const m=mon()+7*w;if(h.created&&key(ago(m-6))<h.created)return null;let n=0;for(let j=0;j<7;j++){const i=m-j;if(i>=0)n+=val(h,key(ago(i)))}return n}
+let sEdit=null,sDayK=null,sWhyV='';
+function openAte(id,day){
+  sEdit=id;sDayK=day;sWhyV='';const h=habits[id];
+  const recent=[];for(const k of Object.keys(h.log||{}).sort().reverse())for(const x of h.log[k])if(!recent.includes(x.w.toLowerCase()))recent.push(x.w.toLowerCase());
+  const q=[...recent,...SWEETS.filter(x=>!recent.includes(x))].slice(0,8);
+  $('sWhat').value='';$('sQuick').innerHTML=q.map(x=>'<button type="button" data-sq="'+esc(x)+'">'+esc(x)+'</button>').join('');
+  $('sWhy').innerHTML=WHY.map(x=>'<button type="button" data-sw="'+esc(x)+'" aria-pressed="false">'+esc(x)+'</button>').join('');
+  const now=new Date();$('sTime').value=pad(now.getHours())+':'+pad(now.getMinutes());
+  $('sDay').textContent='Upisuje se za: '+dayLbl(day);$('sSheet').hidden=false;
+}
+$('sQuick').addEventListener('click',e=>{const b=e.target.closest('[data-sq]');if(b)$('sWhat').value=b.dataset.sq});
+$('sWhy').addEventListener('click',e=>{const b=e.target.closest('[data-sw]');if(!b)return;sWhyV=sWhyV===b.dataset.sw?'':b.dataset.sw;for(const x of $('sWhy').children)x.setAttribute('aria-pressed',x.dataset.sw===sWhyV)});
+$('sCancel').addEventListener('click',()=>{$('sSheet').hidden=true});
+$('sSheet').addEventListener('click',e=>{if(e.target===$('sSheet'))$('sSheet').hidden=true});
+$('sForm').addEventListener('submit',e=>{
+  e.preventDefault();const w=$('sWhat').value.trim(),h=habits[sEdit];if(!w||!h)return;
+  const log={...(h.log||{})},arr=[...(log[sDayK]||[]),{t:$('sTime').value||'',w,r:sWhyV}].sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);
+  log[sDayK]=arr;habits[sEdit]={...h,log};$('sSheet').hidden=true;render();persist(sEdit);
+});
+function unAte(id,day,j){const h=habits[id];if(!h)return;const prev=h;const log={...(h.log||{})},arr=[...(log[day]||[])];const [x]=arr.splice(j,1);if(arr.length)log[day]=arr;else delete log[day];habits[id]={...h,log};render();persist(id);toast('Obrisano: '+(x?x.w:''),()=>{habits[id]=prev;render();persist(id)})}
+/* zdrava ishrana */
+const GUIDE=[
+ {k:'#10b981',t:'Jedi slobodno',p:'Osnova svakog obroka',i:['povrće i salate (pola tanjira)','voće, cijelo (ne sok)','jaja','piletina, ćuretina, riba','grah, leća, slanutak','zob, heljda, integralni hljeb','jogurt i kefir bez šećera','šaka oraha ili badema','maslinovo ulje','voda, čaj i kafa bez šećera']},
+ {k:'#eab308',t:'Umjereno',p:'Može, ali manja porcija i ne svaki obrok',i:['bijeli hljeb','tjestenina i bijela riža','krompir (kuhan ili pečen)','sir i kajmak','crveno meso','med i džem','voćni sokovi','domaća pita, ponekad']},
+ {k:'#ef4444',t:'Rijetko',p:'Ovo je ono što dan čini lošim',i:['pomfrit i prženo','burek i masna peciva','suhomesnato: salama, viršle, kobasice','brza hrana: pizza, ćevapi s lepinjom, hamburger','gazirani i zaslađeni sokovi','čips i grickalice','slatkiši i kolači','bijelo pecivo i kifle','majoneza i kečap u većoj količini','alkohol']}];
+const BADTAGS=['prženo','burek / pecivo','suhomesnato','brza hrana','gazirani sok','grickalice','slatkiši','alkohol','prekasno jelo','prevelika porcija'];
+const MIDTAGS=['bijeli hljeb','tjestenina / riža','crveno meso','sir'];
+function rateCard(id,h,s,t){
+  const e=esc(id);let d=sel[id];if(!d||d>t||d<key(ago(mon())))d=t;
+  const r=rv(h,d),tg=(h.rn&&h.rn[d])||[];
+  const btn=(c,l)=>'<button class="'+c+'" data-rate="'+e+'" data-day="'+d+'" data-v="'+c+'" aria-pressed="'+(r===c)+'">'+l+'</button>';
+  return '<div class="habit rd" style="--c:'+esc(col(h.color))+'"><div class="top">'+
+  '<button class="name" data-edit="'+e+'">'+esc(h.name)+'</button>'+
+  '<div class="av-st"><b>'+s+'</b>'+(s===1?'zdrav dan':'zdravih dana')+' zaredom</div></div>'+
+  '<p class="rlbl">Kako sam jeo '+dayLbl(d)+'?</p>'+
+  '<div class="rt">'+btn('g','Zdravo')+btn('m','Mješovito')+btn('b','Loše')+'</div>'+
+  (r==='m'||r==='b'?'<p class="rlbl">Šta je pokvarilo dan? (nije obavezno)</p><div class="tags">'+BADTAGS.map(x=>'<button data-tag="'+e+'" data-day="'+d+'" data-t="'+esc(x)+'" aria-pressed="'+tg.includes(x)+'">'+esc(x)+'</button>').join('')+MIDTAGS.map(x=>'<button class="y" data-tag="'+e+'" data-day="'+d+'" data-t="'+esc(x)+'" aria-pressed="'+tg.includes(x)+'">'+esc(x)+'</button>').join('')+'</div>':'')+
+  '<button class="guide-btn" data-guide="1">Vodič: šta je zdravo, a šta ne →</button>'+
+  '<div class="week">'+WK().map(i=>{const k=key(ago(i)),v=rv(h,k);return '<button class="d'+(v?' r'+v:'')+(k===d?' sel':'')+fut(i)+'" data-sel="'+e+'" data-day="'+k+'" aria-label="'+k+'">'+ago(i).getDate()+'</button>'}).join('')+'</div></div>';
+}
+function setRate(id,day,v){const h=habits[id];if(!h)return;const r={...(h.r||{})};if(r[day]===v)delete r[day];else r[day]=v;const rn={...(h.rn||{})};if(r[day]!=='m'&&r[day]!=='b')delete rn[day];habits[id]={...h,r,rn};render();persist(id)}
+function setTag(id,day,t){const h=habits[id];if(!h)return;const rn={...(h.rn||{})},a=[...(rn[day]||[])],i=a.indexOf(t);if(i<0)a.push(t);else a.splice(i,1);if(a.length)rn[day]=a;else delete rn[day];habits[id]={...h,rn};render();persist(id)}
+function rateStats(h){
+  let g=0,m=0,b=0;for(let i=0;i<30;i++){const v=rv(h,key(ago(i)));if(v==='g')g++;else if(v==='m')m++;else if(v==='b')b++}
+  const tot=g+m+b||1,cnt={};for(const k in (h.rn||{}))if(k>=key(ago(29)))for(const x of h.rn[k])cnt[x]=(cnt[x]||0)+1;
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>'<b>'+esc(k)+'</b> '+v+'×').join(', ');
+  return '<div class="figs"><div><b class="num" style="color:#10b981">'+g+'</b><span>zdravih dana, zadnjih 30</span></div><div><b class="num" style="color:#eab308">'+m+'</b><span>mješovitih</span></div><div><b class="num" style="color:#ef4444">'+b+'</b><span>loših</span></div></div>'+
+  '<div class="split"><i style="width:'+g/tot*100+'%;background:#10b981"></i><i style="width:'+m/tot*100+'%;background:#eab308"></i><i style="width:'+b/tot*100+'%;background:#ef4444"></i></div>'+
+  '<p class="toplist">Najduži niz zdravih dana: <b>'+best(h)+'</b>'+(top?'<br>Najčešće kvari dan: '+top:'')+'</p>';
+}
+$('gBody').innerHTML=GUIDE.map(g=>'<div class="gcol" style="--k:'+g.k+'"><h3>'+g.t+'</h3><p>'+g.p+'</p><ul>'+g.i.map(x=>'<li>'+x+'</li>').join('')+'</ul></div>').join('')+'<p class="fhint">Opći savjeti za zdravu odraslu osobu, ne medicinska dijeta. Ako imaš dijabetes, problem sa srcem ili bubrezima, dogovori ishranu s doktorom.</p>';
+$('gClose').addEventListener('click',()=>{$('gSheet').hidden=true});
+$('gSheet').addEventListener('click',e=>{if(e.target===$('gSheet'))$('gSheet').hidden=true});
+function cntCard(id,h,s,t){
+  const g=goal(h),c=esc(col(h.color)),e=esc(id);
+  let d=sel[id];if(!d||d>t||d<key(ago(mon())))d=t;
+  const v=val(h,d),ml=+h.ml||0,u=esc(unitTxt(h,v));
+  const glasses=h.reading?bookBlock(id,h):g<=12?'<div class="glasses" style="--n:'+g+'">'+Array.from({length:g},(_,i)=>'<button class="'+(i<v?'on':'')+'" data-set="'+e+'" data-n="'+(i+1)+'" aria-label="'+(i+1)+' '+u+'">'+glass+'</button>').join('')+'</div>':'';
+  return '<div class="habit cnt" style="--c:'+c+'"><div class="top">'+
+  '<button class="name" data-edit="'+e+'">'+esc(h.name)+'</button>'+
+  '<div class="streak"><b>'+s+'</b>'+(s===1?'dan':'dana')+'</div></div>'+
+  '<div class="ctr"><div class="big"><b>'+v+'<small> / '+g+' '+u+'</small></b><span>'+(ml?String(Math.round(v*ml/10)/100).replace('.',',')+' L od '+String(Math.round(g*ml/10)/100).replace('.',',')+' L · ':'')+dayLbl(d)+'</span></div>'+
+  (h.reading?'<div class="steps"><button data-add="'+e+'" data-v="-1" aria-label="Oduzmi stranicu">−1</button><button data-add="'+e+'" data-v="5">+5</button><button class="plus" data-add="'+e+'" data-v="10">+10</button></div>':
+  '<button class="pm" data-add="'+e+'" data-v="-1" aria-label="Ukloni jednu">−</button>'+
+  '<button class="pm plus" data-add="'+e+'" data-v="1" aria-label="Dodaj jednu">+</button>')+'</div>'+glasses+
+  '<div class="week">'+WK().map(i=>{const k=key(ago(i)),n=val(h,k),f=Math.min(100,Math.round(n/g*100));return '<button class="d'+(n>=g?' on':'')+(k===d?' sel':'')+fut(i)+'" style="--f:'+f+'%" data-sel="'+e+'" data-day="'+k+'" aria-label="'+esc(h.name)+' '+k+': '+n+'">'+ago(i).getDate()+'</button>'}).join('')+'</div></div>';
+}
+
+function renderStats(){
+  const list=sorted();
+  $('prog').hidden=!list.length;drawProg();
+  const shelf=[];for(const [,h] of list)for(const b of (h.books||[]))shelf.push({...b,c:col(h.color)});
+  shelf.sort((a,b)=>a.end<b.end?1:-1);
+  $('shelf').hidden=!shelf.length;
+  if(shelf.length){const pg=shelf.reduce((a,b)=>a+(+b.p||0),0);$('shelfSub').textContent=shelf.length+' '+(shelf.length===1?'knjiga':shelf.length<5?'knjige':'knjiga')+' · '+pg+' stranica ukupno';
+    $('shelfList').innerHTML=shelf.map(b=>{const d=Math.max(1,dBetween(b.start,b.end)+1);return '<div class="shelf-i"><div class="spine" style="background:'+esc(b.c)+'"></div><div><b>'+esc(b.t)+'</b><span>'+esc(b.p)+' str. · '+fmtD(b.start)+' – '+fmtD(b.end)+' · '+d+' '+(d===1?'dan':'dana')+' · ~'+Math.round(b.p/d)+' str./dan</span></div></div>'}).join('')}
+  if(!list.length){$('stats').innerHTML='<div class="empty"><h2>Još nema podataka</h2><p>Dodaj navike na kartici Danas.</p></div>';return}
+  const today=ago(0),off=(today.getDay()+6)%7,start=7*12+off; // 13 kolona, ponedjeljak na vrhu
+  $('stats').innerHTML=list.map(([id,h])=>{
+    let cells='';for(let i=start;i>start-91;i--){const d=ago(i);cells+='<i class="'+(i<0?'fut':h.rate?({g:'clean',m:'mid',b:'bad'}[rv(h,key(d))]||''):h.avoid?(key(d)<(h.created||'')?'':val(h,key(d))?'bad':'clean'):ok(h,key(d))?'on':val(h,key(d))>0?'part':'')+'" title="'+key(d)+'"></i>'}
+    return '<div class="stat" style="--c:'+esc(col(h.color))+'"><h2><span class="dot"></span>'+esc(h.name)+'</h2>'+
+    (h.rate?rateStats(h):h.avoid?avoidStats(h):wk(h)?'<p class="wmsg" style="margin:6px 0 0">'+esc(wMsg(h,wCount(h,0)))+'</p><div class="figs"><div><b class="num">'+wCount(h,0)+'</b><span>ove sedmice, cilj '+wRange(h)+'</span></div><div><b class="num">'+wStreak(h)+'</b><span>'+(wStreak(h)===1?'sedmica':'sedmica')+' zaredom s ciljem</span></div><div><b class="num">'+String(wAvg(h)).replace('.',',')+'</b><span>prosjek sedmično, zadnjih 8</span></div></div>'+wBars(h):'<div class="figs"><div><b class="num">'+streak(h)+'</b><span>trenutni niz</span></div>'+(goal(h)>1?'<div><b class="num">'+String(avg(h)).replace('.',',')+'</b><span>'+esc(h.unit||'puta')+' dnevno, prosjek</span></div>':'<div><b class="num">'+best(h)+'</b><span>najduži niz</span></div>')+'<div><b class="num">'+rate(h)+'%</b><span>zadnjih 30 dana</span></div></div>')+
+    (goal(h)>1&&!wk(h)&&!h.avoid?cBars(h):'')+'<div class="heat">'+cells+'</div><div class="legend"><span>prije 13 sedmica</span><span>ova sedmica</span></div></div>';
+  }).join('');
+}
+
+/* spremanje */
+const pending={};
+function persist(id){
+  saveLocal();
+  if(!db||!base)return;
+  if(pending[id]){pending[id].again=true;return}
+  pending[id]={again:false};
+  const run=()=>{const h=habits[id];const p=h?db.doc(base+'/'+id).set(h):db.doc(base+'/'+id).delete();
+    Promise.resolve(p).catch(()=>setSync('Nije sačuvano na serveru, pokušaću ponovo')).finally(()=>{if(pending[id].again){pending[id].again=false;run()}else delete pending[id]})};
+  run();
+}
+function setSync(t){$('sync').textContent=t}
+
+function toggle(id,day){
+  const h=habits[id];if(!h)return;
+  const done={...h.done};if(ok(h,day)||val(h,day)>0)delete done[day];else done[day]=true;
+  habits[id]={...h,done};render();persist(id);
+  if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
+}
+function setCount(id,day,n){
+  const h=habits[id];if(!h)return;
+  n=Math.max(0,Math.min(99,n));const done={...h.done};
+  if(n)done[day]=n;else delete done[day];
+  habits[id]={...h,done};render();persist(id);
+  if(navigator.vibrate)try{navigator.vibrate(10)}catch(e){}
+}
+function migrate(){
+  const ch=[];
+  for(const [id,h] of Object.entries(habits))if(!h.goal&&!h.unit&&/vod/i.test(h.name)){
+    const done={};for(const k in h.done)if(h.done[k])done[k]=8;
+    habits[id]={...h,name:'Voda',goal:8,unit:'čaša',ml:250,done};ch.push(id)}
+  for(const [id,h] of Object.entries(habits))if(!('wmin' in h)&&/trening|vje[žz]b/i.test(h.name)){habits[id]={...h,wmin:3,wmax:4};ch.push(id)}
+  for(const [id,h] of Object.entries(habits))if(!h.reading&&!('rd' in h)&&/[čc]itanj/i.test(h.name)){
+    const done={};for(const k in h.done)if(h.done[k])done[k]=typeof h.done[k]==='number'?h.done[k]:10;
+    habits[id]={...h,name:'Čitanje knjige',goal:10,unit:'stranica',reading:true,rd:1,wmin:0,wmax:0,done};ch.push(id)}
+  for(const [id,h] of Object.entries(habits))if(!h.avoid&&!('av' in h)&&/slat/i.test(h.name)){habits[id]={...h,name:'Bez slatkog',avoid:true,av:1,goal:1,unit:'',wmin:0,wmax:0,log:h.log||{},created:key(new Date())};ch.push(id)}
+  let fi=false;try{fi=localStorage.getItem('navike.ishrana')==='1'}catch(e){}
+  if(!fi&&!Object.values(habits).some(h=>h.rate)){
+    const max=Math.max(0,...Object.values(habits).map(h=>h.order||0));
+    habits['h-ishrana']={name:'Zdrava ishrana',color:'#10b981',order:max+1,created:key(new Date()),rate:true,r:{},rn:{},done:{}};ch.push('h-ishrana')}
+  try{localStorage.setItem('navike.ishrana','1')}catch(e){}
+  let fs=false;try{fs=localStorage.getItem('navike.slatko')==='1'}catch(e){}
+  if(!fs&&!Object.values(habits).some(h=>h.avoid||/slat/i.test(h.name))){
+    const max=Math.max(0,...Object.values(habits).map(h=>h.order||0));
+    habits['h-slatko']={name:'Bez slatkog',color:'#ec4899',order:max+1,created:key(new Date()),avoid:true,av:1,log:{},done:{}};ch.push('h-slatko')}
+  try{localStorage.setItem('navike.slatko','1')}catch(e){}
+  let fr=false;try{fr=localStorage.getItem('navike.citanje')==='1'}catch(e){}
+  if(!fr&&!Object.values(habits).some(h=>h.reading||/[čc]itanj/i.test(h.name))){
+    const max=Math.max(0,...Object.values(habits).map(h=>h.order||0));
+    habits['h-citanje']={name:'Čitanje knjige',color:'#8b5cf6',order:max+1,created:key(new Date()),goal:10,unit:'stranica',reading:true,rd:1,done:{}};ch.push('h-citanje')}
+  try{localStorage.setItem('navike.citanje','1')}catch(e){}
+  // jednom dodaj običnu naviku "Trening" (samo kvačica), ako je nema
+  let flag=false;try{flag=localStorage.getItem('navike.trening')==='1'}catch(e){}
+  if(!flag&&!Object.values(habits).some(h=>/trening|vje[žz]b/i.test(h.name))){
+    const max=Math.max(0,...Object.values(habits).map(h=>h.order||0));
+    habits['h-trening']={name:'Trening',color:'#f97316',order:max+1,created:key(new Date()),done:{},wmin:3,wmax:4};ch.push('h-trening')}
+  try{localStorage.setItem('navike.trening','1')}catch(e){}
+  return ch;
+}
+function addHabit(name,color,extra){
+  const id='h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const max=Math.max(0,...Object.values(habits).map(h=>h.order||0));
+  habits[id]={name,color:color||COLS[Object.keys(habits).length%COLS.length],order:max+1,created:key(new Date()),done:{},...(extra||{})};
+  render();persist(id);
+}
+
+/* uređivanje */
+let pick=COLS[0];
+function drawCols(){$('cols').innerHTML=COLS.map(c=>'<button type="button" style="--c:'+c+'" data-col="'+c+'" aria-pressed="'+(c===pick)+'" aria-label="Boja"></button>').join('')}
+const WML=250,WMAX=12;
+const isWater=()=>/čaš|cas|čas/i.test($('fUnit').value);
+const lit=n=>String(n*WML/1000).replace('.',',');
+function waterUI(){
+  const w=isWater();$('water').hidden=!w;$('gHint').hidden=w;$('fGoal').max=w?WMAX:50;
+  if(!w)return;
+  let g=parseInt($('fGoal').value)||0;if(g>WMAX){g=WMAX;$('fGoal').value=g}
+  $('wLive').textContent=g?g+' '+(g===1?'čaša':'čaša')+' = '+lit(g)+' L dnevno':'Upiši broj čaša';
+  $('wQuick').innerHTML=[6,8,10,12].map(n=>'<button type="button" data-wq="'+n+'" aria-pressed="'+(n===g)+'">'+lit(n)+' L<small>'+n+' čaša</small></button>').join('');
+}
+$('fGoal').addEventListener('input',waterUI);$('fUnit').addEventListener('input',waterUI);
+$('wQuick').addEventListener('click',e=>{const b=e.target.closest('[data-wq]');if(b){$('fGoal').value=b.dataset.wq;waterUI()}});
+function openSheet(id){
+  editing=id;const h=id&&habits[id];
+  $('fTitle').textContent=h?'Uredi naviku':'Nova navika';
+  $('fName').value=h?h.name:'';$('fGoal').value=h?goal(h):1;$('fUnit').value=h&&h.unit?h.unit:'';$('fWeek').value=h&&wk(h)?wRange(h).replace('–','-'):'';pick=h?col(h.color):COLS[Object.keys(habits).length%COLS.length];
+  $('fDel').hidden=!h;drawCols();waterUI();$('sheet').hidden=false;
+  if(!h)setTimeout(()=>$('fName').focus(),50);
+}
+let bEdit=null;
+function bPlanTxt(){const p=parseInt($('bPages').value)||0,a=parseInt($('bAt').value)||0,h=habits[bEdit],g=h?goal(h):10;
+  $('bPlan').textContent=p>a?'Ostalo '+(p-a)+' str. · uz '+g+' str. dnevno to je oko '+Math.ceil((p-a)/g)+' dana':'';}
+['bPages','bAt'].forEach(i=>$(i).addEventListener('input',bPlanTxt));
+function openBook(id){
+  bEdit=id;const h=habits[id],b=h&&h.book;
+  $('bTitle').textContent=b?'Uredi knjigu':'Knjiga koju čitam';
+  $('bName').value=b?b.t:'';$('bPages').value=b?b.p:'';$('bAt').value=b?Math.min(bookRead(h),b.p):'';
+  $('bDel').hidden=!b;bPlanTxt();$('bSheet').hidden=false;if(!b)setTimeout(()=>$('bName').focus(),50);
+}
+function closeBook(){$('bSheet').hidden=true;bEdit=null}
+$('bCancel').addEventListener('click',closeBook);
+$('bSheet').addEventListener('click',e=>{if(e.target===$('bSheet'))closeBook()});
+$('bForm').addEventListener('submit',e=>{
+  e.preventDefault();const id=bEdit,h=habits[id];if(!h)return closeBook();
+  const t=$('bName').value.trim(),p=Math.max(1,parseInt($('bPages').value)||0),at=Math.max(0,Math.min(p,parseInt($('bAt').value)||0));if(!t)return;
+  let book;
+  if(h.book){const cur=bookRead(h);book={...h.book,t,p,base:(+h.book.base||0)+(at-cur)}}
+  else{const td=key(new Date());book={t,p,start:td,base:at,off:val(h,td)}}
+  habits[id]={...h,book};closeBook();render();persist(id);
+});
+$('bDel').addEventListener('click',()=>{const id=bEdit,h=habits[id];if(!h)return;closeBook();const old=h.book;const {book,...rest}=h;habits[id]=rest;render();persist(id);toast('Knjiga uklonjena',()=>{habits[id]={...habits[id],book:old};render();persist(id)})});
+function finishBook(id){
+  const h=habits[id];if(!h||!h.book)return;const prev=h;
+  const td=key(new Date()),b=h.book;
+  habits[id]={...h,book:null,books:[...(h.books||[]),{t:b.t,p:+b.p,start:b.start,end:td}]};
+  render();persist(id);toast('Bravo! „'+b.t+'“ je u pročitanim knjigama',()=>{habits[id]=prev;render();persist(id)});
+}
+function closeSheet(){$('sheet').hidden=true;editing=null}
+function toast(msg,fn){$('tMsg').textContent=msg;undo=fn;$('toast').hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>{$('toast').hidden=true;undo=null},6000)}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,a');if(!b)return;
+  if(b.dataset.tog)toggle(b.dataset.tog,b.dataset.day);
+  else if(b.dataset.edit)openSheet(b.dataset.edit);
+  else if(b.dataset.preset){const p=PRESETS[+b.dataset.preset];addHabit(p.name,null,p.goal?{goal:p.goal,unit:p.unit,ml:p.ml,reading:!!p.reading}:p.wmin?{wmin:p.wmin,wmax:p.wmax}:p.avoid?{avoid:true,log:{}}:p.rate?{rate:true,r:{},rn:{}}:null)}
+  else if(b.dataset.add){const id=b.dataset.add,h=habits[id],t=key(new Date());let d=sel[id];if(!d||d>t||d<key(ago(mon())))d=t;setCount(id,d,val(h,d)+(+b.dataset.v))}
+  else if(b.dataset.set){const id=b.dataset.set,h=habits[id],t=key(new Date());let d=sel[id];if(!d||d>t||d<key(ago(mon())))d=t;const n=+b.dataset.n;setCount(id,d,val(h,d)===n?n-1:n)}
+  else if(b.dataset.rate)setRate(b.dataset.rate,b.dataset.day,b.dataset.v);
+  else if(b.dataset.tag)setTag(b.dataset.tag,b.dataset.day,b.dataset.t);
+  else if(b.dataset.guide)$('gSheet').hidden=false;
+  else if(b.dataset.ate)openAte(b.dataset.ate,b.dataset.day);
+  else if(b.dataset.unate)unAte(b.dataset.unate,b.dataset.day,+b.dataset.j);
+  else if(b.dataset.book)openBook(b.dataset.book);
+  else if(b.dataset.finish)finishBook(b.dataset.finish);
+  else if(b.dataset.sel){sel[b.dataset.sel]=b.dataset.day;render()}
+  else if(b.dataset.col){pick=b.dataset.col;drawCols()}
+});
+$('addBtn').addEventListener('click',()=>openSheet(null));
+$('fCancel').addEventListener('click',closeSheet);
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))closeSheet()});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('fName').value.trim();if(!name)return;
+  const g=Math.max(1,Math.min(isWater()?WMAX:50,parseInt($('fGoal').value)||1)),unit=$('fUnit').value.trim(),ex={goal:g,unit,wmin:0,wmax:0};{const m=$('fWeek').value.match(/(\d)\s*(?:[-–]\s*(\d))?/);if(m){ex.wmin=Math.min(7,+m[1]);ex.wmax=m[2]?Math.min(7,Math.max(+m[2],ex.wmin)):ex.wmin}}
+  if(editing&&habits[editing]){habits[editing]={...habits[editing],name,color:pick,...ex};const id=editing;closeSheet();render();persist(id)}
+  else{closeSheet();addHabit(name,pick,{...ex,ml:/čaš|cas/i.test(unit)?250:0})}
+});
+$('fDel').addEventListener('click',()=>{
+  const id=editing,h=habits[id];if(!h)return;closeSheet();
+  delete habits[id];render();persist(id);
+  toast('Obrisano: '+h.name,()=>{habits[id]=h;render();persist(id)});
+});
+$('tUndo').addEventListener('click',()=>{if(undo)undo();undo=null;$('toast').hidden=true});
+
+/* pogledi */
+function route(){
+  const s=location.hash==='#statistika';
+  $('v-danas').hidden=s;$('v-stat').hidden=!s;
+  $('t-danas').toggleAttribute('aria-current',!s);$('t-stat').toggleAttribute('aria-current',s);
+  if(s)$('t-stat').setAttribute('aria-current','page');else $('t-danas').setAttribute('aria-current','page');
+  window.scrollTo(0,0);if(s)drawProg();
+}
+window.addEventListener('hashchange',route);
+
+/* novi dan dok je app otvoren */
+let lastDay=key(new Date());
+setInterval(()=>{const k=key(new Date());if(k!==lastDay){lastDay=k;render()}},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+
+loadLocal();migrate();saveLocal();route();render();
+setSync('Sačuvano na ovom uređaju');
+
+/* sinhronizacija na nalog */
+(async()=>{
+  try{
+    if(!window.claude||!claude.use)return;
+    const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!d||!u){setSync('Sačuvano na ovom uređaju');return}
+    const id=await u.id();if(!id)return;
+    db=d;base='data/users/'+id;
+    let first=true,migrated=false;
+    const timer=setTimeout(()=>{if(first)setSync('Server se ne javlja, koristim podatke s uređaja')},10000);
+    db.collection(base).onSnapshot(snap=>{
+      if(first&&snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+      const remote={};snap.docs.forEach(s=>{if(s.exists)remote[s.id]={...s.data()}});
+      if(first){
+        first=false;clearTimeout(timer);
+        // prvi put: prebaci lokalne navike koje server još nema
+        const local=habits;
+        for(const k in local)if(!remote[k]){remote[k]=local[k];habits=remote;persist(k)}
+      }
+      for(const k in pending)if(habits[k])remote[k]=habits[k];
+      habits=remote;saveLocal();if(!migrated){migrated=true;migrate().forEach(persist)}render();
+      setSync('Sačuvano na tvom Claude nalogu');
+    },()=>{clearTimeout(timer);setSync('Sačuvano na ovom uređaju')});
+  }catch(e){setSync('Sačuvano na ovom uređaju')}
+})();
+}
+</script>
+</body>
+</html>
